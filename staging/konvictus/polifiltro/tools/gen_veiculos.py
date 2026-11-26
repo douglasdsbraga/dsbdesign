@@ -301,6 +301,29 @@ ALT = {"transporte": "um caminhão em corte, com filtros no chassi", "industria"
        "maritimo": "uma embarcação em corte, com filtros na casa de máquinas", "ferrovia": "uma locomotiva em corte, com filtros no capô",
        "mineracao": "um caminhão fora de estrada em corte, com filtros no cofre do motor", "geradores-de-energia": "um grupo gerador em corte, com filtros ao lado do motor"}
 
+# Ilustracoes desenhadas a mao (DE UI), uma por arquivo em assets/svg/ilustracoes/k-<nome>.svg: viram <symbol id="k-<nome>"> dentro de <!--veiculos-->,
+# junto dos gerados (se fossem coladas a mao no sprite, este script as apagaria). Raiz <svg> -> <symbol ... fill="none"> (sem xmlns; o <title> sai: quem
+# nomeia e o <svg role="img"> da pagina). Hotspots: tabela da spec de UI da fase 2 (Develop/specs/ui-fase2-2026-11-26.md), % do viewBox.
+# "legenda": true = direcao A do ADR-009 (marcadores numerados + legenda <ol>), em vez dos rotulos sobre o desenho.
+ILUSTRACOES = {
+    "construcao": {"arquivo": "k-escavadeira.svg", "alt": "uma escavadeira hidráulica em corte, com filtros no compartimento do motor e na cabine", "legenda": True,
+                   "hs": [{"x": 77.8, "y": 49.5, "label": "Filtro de ar", "anchor": "ar"}, {"x": 79.9, "y": 62.4, "label": "Filtro de óleo", "anchor": "oleo"},
+                          {"x": 65.4, "y": 62.4, "label": "Filtros separadores", "anchor": "separadores"}, {"x": 72.4, "y": 62.4, "label": "Filtro de combustível", "anchor": "combustivel"},
+                          {"x": 57.9, "y": 52.9, "label": "Filtro hidráulico", "anchor": "hidraulico"}, {"x": 47.4, "y": 29.5, "label": "Filtro de cabine", "anchor": "cabine"}]},
+}
+
+
+def ilustracao(arq):
+    s = (ROOT / "assets" / "svg" / "ilustracoes" / arq).read_text()
+    nome = arq[:-4]
+    vb = re.search(r'<svg[^>]*viewBox="([^"]+)"', s).group(1)
+    s = re.sub(r"<\?xml[^>]*>\s*", "", s)
+    s = re.sub(r"<title[^>]*>.*?</title>\s*", "", s, flags=re.S)
+    s = re.sub(r"<svg[^>]*>", f'<symbol id="{nome}" viewBox="{vb}" fill="none">', s, count=1)
+    s = s.replace("</svg>", "</symbol>")
+    return s.strip(), [float(v) for v in vb.split()[2:]]
+
+
 if __name__ == "__main__":
     syms, dados = [], {}
     for k, fn in MAPA.items():
@@ -310,6 +333,12 @@ if __name__ == "__main__":
         dados[k] = {"id": ID[k], "alt": ALT[k], "hs": hs}
         if len(r) > 2:
             dados[k]["vb"] = list(r[2])  # viewBox proprio (redesenhos das imagens do Ismael); sem "vb" = 760x420
+    for k, il in ILUSTRACOES.items():
+        sym, (w, h) = ilustracao(il["arquivo"])
+        syms.append(sym)
+        dados[k] = {"id": il["arquivo"][2:-4], "alt": il["alt"], "hs": il["hs"], "legenda": il.get("legenda", False)}
+        if (w, h) != (760, 420):
+            dados[k]["vb"] = [w, h]
     s = SPRITE.read_text()
     s = re.sub(r"<!--veiculos-->.*?<!--/veiculos-->", "", s, flags=re.S)
     s = s.replace("</svg>", "<!--veiculos-->" + "".join(syms) + "<!--/veiculos--></svg>")

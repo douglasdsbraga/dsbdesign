@@ -53,3 +53,15 @@
   .un-map{display:none}  /* no celular cada card ja leva a unidade; o mapa so pesa */
 }
 @media (prefers-reduced-motion:reduce){.un-card{transition:none}.un-card:hover{transform:none}}
+
+/* fase 2: respostas literais da unidade (POA): rotulo nosso + resposta do cliente, sem caixa alta forcada */
+.un-resp{display:grid;gap:var(--sp-4);margin:var(--sp-5) 0 0}
+.un-resp dt{font-size:var(--fs-0);font-weight:600;color:var(--text-2);text-transform:uppercase;letter-spacing:.06em}
+.un-resp dd{margin:4px 0 0}
+.un-desde{margin:0 0 var(--sp-3);font-size:var(--fs-0);color:var(--blue-200)}
+.un-desde strong{color:var(--ice-50)}
+.un-canais{margin-top:var(--sp-4);max-width:52ch;font-size:var(--fs-0)}
+.un-canais p{margin:0 0 4px}
+/* WP: cada resposta da unidade vira um paragrafo .uni-resp (rotulo .lbl + <br> + resposta) */
+.uni-resp{margin:var(--sp-4) 0 0}
+.uni-resp .lbl{display:inline-block;margin-bottom:4px}

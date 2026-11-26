@@ -1,3 +1,7 @@
+---
+tags: [konvictus, polifiltro]
+---
+
 # Fotos de exemplo (Unsplash)
 
 Fotos **provisórias** para montar o protótipo. Licença Unsplash (uso livre, atribuição opcional). **Substituir por fotos do cliente** antes de ir ao ar.

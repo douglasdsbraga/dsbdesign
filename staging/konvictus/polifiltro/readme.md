@@ -4,6 +4,7 @@ projeto: "[[@Polifiltro]]"
 versao: v1
 status: 🟡 PROPOSTA — protótipo hi-fi para a reunião de layout (até 23/10/2026); nada decidido pela agência
 created: 2026-10-10
+tags: [konvictus, polifiltro]
 ---
 
 # Protótipo hi-fi v1 — Polifiltro (Home + 7 segmentos + Filtros + Unidades + institucionais)
@@ -18,6 +19,26 @@ python3 tools/serve.py 8742        # servidor local com gzip (sem cache)
 open http://127.0.0.1:8742/        # View Transitions só funcionam em http, não em file://
 ```
 Parar o servidor: `pkill -f "serve.py 8742"`. Reconstruir páginas após editar `src/` ou os CSS parciais: `python3 -I tools/build.py`.
+
+## Atualização 26/11/2026 — fase 2: cotação por cidade, Construção, marcas por unidade, logos, escavadeira, texto de POA
+
+Specs: `Develop/specs/plano-tecnico-fase2-2026-11-26.md`, `ux-fase2-2026-11-26.md`, `ui-fase2-2026-11-26.md`. Toda microcopy nova de interface leva `data-copy="proposta"`.
+
+- **Cotação (`/contato/` e form rápido do celular `.cot`).**
+  - `build.py` emite em toda página, antes do `</body>`, o contrato **C2** `<script type="application/json" id="ddsb-unidades">` (slug, rótulo, UF, lat, lng; sem WhatsApp e sem e-mail), gerado de `UNIDADES`. Saíram o `PTS` fixo do `main.js` e o `UF_UNIDADES`/`#mapa-uf` do `build.py`. O "usar minha localização" também lê o C2.
+  - A cidade é um **combobox ARIA** sobre o `<input name="cidade">`, com a lista de municípios (C1, `assets/data/municipios/<UF>.json`, gerada pelo BACK) carregada só em UF com mais de 1 unidade (SP/MG/MT).
+  - A regra é `rotear()` no `main.js` (C4), entre os marcadores `rotear:ini` e `rotear:fim`: linha reta só entre as unidades da mesma UF. Com `?unidade=` vale a unidade da página e a cidade fica dispensada.
+  - "Quem atende" sem km. Troca de unidade em SP/MG/MT; grava `unidade` e `unidade_sugerida`. Sem JS, aparece um `<select name="unidade">` com `optgroup` por UF.
+  - Obrigatórios: nome, telefone ou e-mail, UF, cidade quando a unidade precisa ser calculada, aceite LGPD. Erros por campo e resumo `.erros` quando há 2 ou mais.
+  - `method=post` (WP): o JS **não** bloqueia, o POST nativo segue. `method=get` (protótipo): envio simulado para `/obrigado/?u=&p=&segmento…`, sem dado pessoal. Os campos ficam no `sessionStorage` da aba só para repor depois de um erro do servidor.
+  - A tag `<form class="ct-form" id="cotacao" action="{R}obrigado/" method="get">` **não pode mudar**: uma regex do tema (`cotacoes.php`) depende dela.
+- **`/obrigado/`.** Card da unidade `#ob-unidade` com `#ob-wa` (no protótipo aponta para o stub; no WP o `wa.me` é montado no servidor, com protocolo e sem dado pessoal), "Ligar" e protocolo. Card "Unidade a definir" para UF sem unidade.
+- **Construção** entra por último nos chips de óleo, ar e hidráulico e na lista de segmentação. Os chips são gerados de `SEGS` pelos tokens `{{ONDE:<tipo>}}` e `{{SEG_CHIPS}}` em `src/pages/filtros.html`; não editar à mão.
+- **Logos.** `assets/img/marcas/<slug>.png` é cópia de `theme/seed/logos`. `marca_html()` repete a `ddsb_marca_html()` do tema e acrescenta `style="--r:<proporção>"` para o tamanho por área óptica. Logo colorido, sem hover invertido. Nas páginas `src/` a lista é o token `{{MARCAS:Nome|Nome}}`.
+- **Marcas por unidade.** `UNIDADES[...]["marcas"]` (só POA, resposta 10). Seção "Marcas nesta unidade" com grupos Filtros e Lubrificantes. Lista vazia = seção oculta.
+- **Texto de POA.** `src/unidades-texto/porto-alegre-rs.html` traz as respostas **literais** do cliente (23/11, 14:50), um bloco por campo (`desde`, `sobre`, `atende`, `canais`), com rótulos nossos. A resposta 6 fica oculta e a 10 vira marcas. Sem arquivo, a página da unidade continua com o texto de exemplo.
+- **Escavadeira.** `assets/svg/ilustracoes/k-*.svg` (desenho do DE UI). O `gen_veiculos.py` agora incorpora esses arquivos como `<symbol>` dentro de `<!--veiculos-->` e grava os hotspots (tabela `ILUSTRACOES`) no `seg-art.json` com `"legenda": true`. Construção saiu do modo foto: marcadores numerados + legenda `<ol>`. Rodar `python3 -I tools/gen_veiculos.py` e depois o `build.py`.
+- **Pendente:** eventos GA4/Meta; o lead do `/obrigado/` continua genérico (a UX pede "Seu pedido nº X chegou à Polifiltro Y"); Hengst sem `data-sem-alfa`; visual-diff 1440/1024/390.
 
 ## Atualização 10/11/2026 — conteúdo de exemplo (lorem + fotos Unsplash) e páginas que faltavam
 > Pedido do Douglas: onde não há texto do cliente, montar com **lorem ipsum** e **fotos do Unsplash**, para já termos protótipo de tudo. Tudo marcado "exemplo" / "a receber do cliente" (chip tracejado).

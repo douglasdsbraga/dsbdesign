@@ -1,3 +1,7 @@
+---
+tags: [konvictus, polifiltro]
+---
+
 # Fotos de fachada das unidades
 
 Soltar aqui a foto de cada unidade com o nome da unidade (minúsculo, sem acento, hífen), proporção 16:10, `.webp` ou `.jpg`

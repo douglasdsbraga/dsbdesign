@@ -42,6 +42,54 @@ def slug(cidade):
 
 
 
+def seg_chip(k, nome):
+    """Chip de segmento com a cor dele (pagina Filtros). {{R}} e resolvido no render()."""
+    return f'<a class="chip" href="{{{{R}}}}stub.html?u=/segmentos/{k}/" style="--c:var(--seg-{k})">{nome}</a>'
+
+
+def onde_se_aplica(anc):
+    """'Onde se aplica' de um tipo de filtro = segmentos cujos chips de SEGS citam o tipo, na ordem de SEGS (a mesma do hub e do WP: menu_order).
+    Gerado aqui para nao divergir de novo (Construcao faltava em oleo, ar e hidraulico ate 26/11/2026)."""
+    return "".join(seg_chip(k, n) for k, n, i, d, chips in SEGS if any(a == anc for a, r in chips))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# LOGOS DAS MARCAS: assets/img/marcas/<slug>.png (copia de polifiltro/theme/seed/logos, gerados por proto2marcas.py).
+# marca_html() e IDENTICA a ddsb_marca_html() do tema (helpers/marcas.php): <img class="marca-logo" ... loading="lazy" decoding="async">; sem logo, o nome.
+# width/height = tamanho "ddsb-logo" do WP (cabe em 480x240, sem recorte, so reduz), para o HTML sair igual e sem salto de layout.
+# ---------------------------------------------------------------------------------------------------------------
+MARCA_NOMES = {"Panther": "panther"}  # nomes cujo slug nao sai do slug() padrao (nenhum hoje; fica o gancho)
+
+
+def _png_wh(arq):
+    import struct
+    with open(arq, "rb") as fh:
+        return struct.unpack(">II", fh.read(24)[16:24])
+
+
+def marca(nome):
+    sl = MARCA_NOMES.get(nome) or slug(nome)
+    arq = ROOT / "assets" / "img" / "marcas" / f"{sl}.png"
+    m = {"slug": sl, "nome": nome, "logo": "", "w": 0, "h": 0}
+    if arq.exists():
+        w, h = _png_wh(arq)
+        r = min(1, 480 / w, 240 / h)
+        m.update(logo=f"assets/img/marcas/{sl}.png", w=round(w * r), h=round(h * r))
+    return m
+
+
+def marca_html(R, m):
+    if m["logo"]:
+        dims = f' width="{m["w"]}" height="{m["h"]}"' if m["w"] else ""
+        r = f' style="--r:{m["w"] / m["h"]:.2f}"' if m["w"] else ""  # proporcao para o tamanho por area optica (spec de UI 2.7); o tema precisa emitir igual
+        return f'<img class="marca-logo" src="{R}{m["logo"]}" alt="{esc(m["nome"])}"{dims}{r} loading="lazy" decoding="async">'
+    return esc(m["nome"])
+
+
+def marcas_li(R, nomes):
+    return "".join(f"<li>{marca_html(R, marca(n))}</li>" for n in nomes)
+
+
 def ic(nome, cls=""):
     return f'<svg class="ic {cls}" aria-hidden="true" focusable="false"><use href="#i-{nome}"/></svg>'
 
@@ -146,7 +194,7 @@ def sheets(R, atual):
 <dialog class="sheet" id="sh-seg" aria-label="Segmentos"><div class="sheet-h"><span class="grab" aria-hidden="true"></span><strong>Segmentos</strong>{x}</div><div class="sheet-b"><div class="grid-seg">{cards}</div></div><div class="sheet-f"><a class="btn sec" href="{R}stub.html?u=/segmentos/"><span>Ver todos</span></a><a class="btn" href="{R}stub.html?u=/contato/"><span>Solicite cotação</span></a></div></dialog>
 <dialog class="sheet" id="sh-sol" aria-label="Soluções"><div class="sheet-h"><span class="grab" aria-hidden="true"></span><strong>Soluções</strong>{x}</div><div class="sheet-b"><div class="list-sol">{rows}</div><p class="lbl" style="margin:18px 0 10px">Tipos de filtro</p><div class="chips">{chips}</div></div><div class="sheet-f"><a class="btn" href="{R}stub.html?u=/contato/"><span>Solicite cotação</span></a></div></dialog>
 <dialog class="sheet" id="sh-uni" aria-label="Unidades"><div class="sheet-h"><span class="grab" aria-hidden="true"></span><strong>Unidades</strong>{x}</div><div class="sheet-b"><button class="btn sm" type="button" style="margin-bottom:14px"><span>Usar minha localização</span></button><label class="fld">Ou escolha a cidade<select><option>Escolha</option>{opts}</select></label><ul class="un-list" style="margin-top:14px">{lista}</ul></div><div class="sheet-f"><a class="btn sec" href="{R}stub.html?u=/unidades/"><span>Ver as 12 unidades</span></a></div></dialog>
-<dialog class="sheet" id="sh-cot" aria-label="Solicite sua cotação"><div class="sheet-h"><span class="grab" aria-hidden="true"></span><strong>Solicite sua cotação</strong>{x}</div><div class="sheet-b"><form class="cot" action="{R}obrigado/" method="get"><label class="fld">Nome<input name="nome" autocomplete="name"></label><label class="fld">WhatsApp ou telefone<input name="tel" type="tel" autocomplete="tel" inputmode="tel"></label><label class="fld">Segmento<select name="segmento">{seg_opts}</select></label><label class="fld">Estado <abbr class="req" title="obrigatório">*</abbr><select name="uf" required data-uf><option value="">Escolha o estado</option>{uf_opts}</select></label><p class="fld-erro" role="alert" hidden>Escolha o seu estado.</p><button class="btn" type="submit"><span>Pedir cotação</span></button><a class="btn sec wa" href="{R}stub.html?u=/contato/">{ic("whatsapp-logo")}<span>Falar no WhatsApp</span></a></form></div></dialog>
+<dialog class="sheet" id="sh-cot" aria-label="Solicite sua cotação"><div class="sheet-h"><span class="grab" aria-hidden="true"></span><strong>Solicite sua cotação</strong>{x}</div><div class="sheet-b"><form class="cot" action="{R}obrigado/" method="get">{resumo_erros("cot")}<label class="fld">Nome <abbr class="req" title="obrigatório">*</abbr><input id="cot-nome" name="nome" autocomplete="name" required aria-describedby="cot-nome-erro"></label>{erro_p("cot", "nome", "Informe seu nome.")}<label class="fld">WhatsApp ou telefone<input id="cot-tel" name="tel" type="tel" autocomplete="tel" inputmode="tel" aria-describedby="cot-contato-erro"></label><label class="fld">E-mail<input id="cot-email" name="email" type="email" autocomplete="email" aria-describedby="cot-contato-erro"></label>{erro_p("cot", "contato", "Informe um WhatsApp/telefone ou um e-mail.")}<label class="fld">Segmento<select name="segmento">{seg_opts}</select></label><label class="fld">Estado <abbr class="req" title="obrigatório">*</abbr><select id="cot-uf" name="uf" required data-uf aria-describedby="cot-uf-erro cot-atende"><option value="">Escolha o estado</option>{uf_opts}</select></label>{erro_p("cot", "uf", "Escolha o seu estado para direcionarmos ao atendimento certo.")}{campos_cotacao("cot")}<label class="ct-ok"><input id="cot-lgpd" type="checkbox" name="lgpd" value="1" required aria-describedby="cot-lgpd-erro"><span data-copy="proposta">Concordo com o uso dos meus dados para o retorno desta solicitação, conforme a <a href="{R}stub.html?u=/politica-de-privacidade/">Política de Privacidade</a>.</span></label>{erro_p("cot", "lgpd", "Marque o aceite para podermos responder ao seu pedido.")}<button class="btn" type="submit"><span>Pedir cotação</span></button><a class="btn sec wa" href="{R}stub.html?u=/contato/">{ic("whatsapp-logo")}<span>Falar no WhatsApp</span></a></form></div></dialog>
 <dialog class="sheet menu-full dark" id="sh-menu" aria-label="Menu"><div class="mf-top"><a class="logo-m" href="{R}index.html"><img src="{R}assets/svg/logo-claro.svg" alt="Polifiltro" width="131" height="34"></a><button class="x" type="button" data-close autofocus aria-label="Fechar menu">{ic("x")}</button></div>
   <div class="mf-body"><nav class="mf-nav" aria-label="Menu principal"><a href="{R}stub.html?u=/segmentos/" data-sheet="sh-seg">Segmentos {ic("arrow-up-right")}</a><a href="{R}solucoes/" data-sheet="sh-sol">Soluções {ic("arrow-up-right")}</a><a href="{R}stub.html?u=/unidades/" data-sheet="sh-uni">Unidades {ic("arrow-up-right")}</a><a href="{R}stub.html?u=/marcas/">Marcas {ic("arrow-up-right")}</a><a href="{R}stub.html?u=/empresa/">Empresa {ic("arrow-up-right")}</a><a href="{R}stub.html?u=/contato/" data-sheet="sh-cot">Contato {ic("arrow-up-right")}</a></nav>
   <div class="mf-sec"><a href="{R}stub.html?u=/lancamentos/">{ic("package")}Lançamentos</a><a href="{R}stub.html?u=/noticias/">{ic("stack")}Notícias</a><a href="{R}stub.html?u=/trabalhe-conosco/">{ic("hard-hat")}Trabalhe conosco</a><a href="{R}stub.html?u=/copa-truck/">{ic("truck-trailer")}Copa Truck</a></div></div>
@@ -172,7 +220,9 @@ UNIDADES = [
     dict(c="Araçatuba/SP", regiao="Sudeste", end="Rua Saudade, 2.376", cep="16021-520", tel=["+55 18 3600-8031", "+55 18 3600-8029"], ll=(-21.208, -50.433)),
     dict(c="Curitiba/PR", regiao="Sul", end="R. Carlos de Laet, 4029 – Hauer", cep="81650-040", tel=["+55 41 3073-9722"], ll=(-25.43, -49.27)),
     dict(c="Itajaí/SC", regiao="Sul", end="Rod. Antônio Heil, 350 – Itaipava", cep="88316-000", tel=["+55 47 2125-4607"], ll=(-26.908, -48.662)),
-    dict(c="Porto Alegre/RS", regiao="Sul", end="Av. Francisco Silveira Bitencourt, 959/1", cep="91150-010", tel=["+55 51 3395-1471"], ll=(-30.03, -51.23)),
+    dict(c="Porto Alegre/RS", regiao="Sul", end="Av. Francisco Silveira Bitencourt, 959/1", cep="91150-010", tel=["+55 51 3395-1471"], ll=(-30.03, -51.23),
+         # marcas: resposta 10 do questionario de POA (WhatsApp, grupo Site-Polifiltro, 23/11/2026 14:50), na ordem do texto; filtros e depois lubrificantes
+         marcas=["donaldson", "fleetguard", "parker", "mann-filter", "turbo-filtros", "ufi-filters", "hifi-filter", "petrol", "panther"]),
 ]
 assert [u["c"] for u in UNIDADES] == CIDADES  # mesma ordem dos pins do mapa e do <select>
 REGIOES = ["Norte", "Centro-Oeste", "Sudeste", "Sul"]
@@ -294,6 +344,19 @@ def rx_art(R, art):
     return f'<svg class="rx-art" viewBox="0 0 {w} {h}" style="aspect-ratio:{w}/{h}" role="img" aria-label="Ilustração técnica de {art["alt"]}"><use href="#k-{art["id"]}"/></svg>'
 
 
+def ilu_legenda(R, nome, art):
+    """Direcao A (ADR-009): marcadores numerados sobre o desenho (aria-hidden, tabindex=-1) + legenda <ol> com os links (a unica camada navegavel).
+    Markup da spec de UI da fase 2, secao 3. Textos (title, legenda, rodape) = PROPOSTA."""
+    w, h = art.get("vb", (760, 420))
+    ms = "".join(f'<a class="ilu-m" data-n="{n}" style="left:{x["x"]}%;top:{x["y"]}%" href="{R}filtros/#{x["anchor"]}" tabindex="-1" aria-hidden="true">{n}</a>' for n, x in enumerate(art["hs"], 1))
+    leg = "".join(f'<li data-n="{n}"><a href="{R}filtros/#{x["anchor"]}"><svg class="ilu-ic" viewBox="0 0 {GLIFO[x["anchor"]][1].replace("/", " ")}" aria-hidden="true"><use href="#k-{GLIFO[x["anchor"]][0]}"/></svg><span>{x["label"]}</span></a></li>'
+                  for n, x in enumerate(art["hs"], 1))
+    return (f'<figure class="rx rx-seg ilu" aria-labelledby="ilu-cap"><div class="ilu-grid"><div class="rx-in">'
+            f'<svg class="rx-art" viewBox="0 0 {w} {h}" style="aspect-ratio:{w}/{h}" role="img" aria-labelledby="ilu-svg-t"><title id="ilu-svg-t">Ilustração técnica de {art["alt"]}</title><use href="#k-{art["id"]}"/></svg>{ms}</div>'
+            f'<ol class="ilu-leg" aria-label="Onde ficam os filtros: {nome.lower()}">{leg}</ol></div>'
+            f'<figcaption id="ilu-cap" class="ilu-cap" data-copy="proposta">Ilustração esquemática. A posição e a quantidade de filtros variam conforme marca e modelo.</figcaption></figure>')
+
+
 def segmento_body(R, k):
     nome, icone, desc, chips = next((n, i, d, c) for kk, n, i, d, c in SEGS if kk == k)
     lead, t_lt, t_bk, picks = SEG_TXT[k]
@@ -307,9 +370,10 @@ def segmento_body(R, k):
         recs.append(f'<li class="rec rec-{n}"><a href="{R}filtros/#{anc}"><svg class="rec-art" style="aspect-ratio:{asp}" viewBox="{vb}" aria-hidden="true"><use href="#k-{kit}"/></svg>'
                     f'<span class="rec-t"><strong>{rot}</strong><span data-copy="proposta">{FILTRO_DESC[anc]}</span></span><span class="go">Ver {rot.lower()} {ic("arrow-right")}</span></a></li>')
     uni = "".join(f'<li><a href="{R}unidades/#{sl}"><span>{next(u["c"] for u in UNIDADES if slug(u["c"]) == sl)}</span>{ic("arrow-up-right")}</a></li>' for sl in picks)
-    marcas = "".join(f"<li>{m}</li>" for m in PARCEIROS)
+    marcas = marcas_li(R, PARCEIROS)
     cta = f'{R}stub.html?u=/contato/&amp;segmento={k}'
-    hero_fig = (f'<figure class="rx rx-seg" aria-label="Ilustração em corte mostrando onde ficam os filtros"><div class="rx-in">{rx_art(R, art)}{pts}</div></figure>' if com_arte
+    hero_fig = (ilu_legenda(R, nome, art) if com_arte and art.get("legenda")
+                else f'<figure class="rx rx-seg" aria-label="Ilustração em corte mostrando onde ficam os filtros"><div class="rx-in">{rx_art(R, art)}{pts}</div></figure>' if com_arte
                 else f'<figure class="rx-foto">{foto(R, SEG_FOTO[k], f"Foto de exemplo: {nome.lower()}", eager=True)}<figcaption class="nota">Foto de exemplo <span class="confirmar">trocar</span></figcaption></figure>')
     return f"""<div class="seg-scope" style="--seg:var(--seg-{k});--seg-deep:var(--seg-{k}-deep);--seg-ink:var(--navy-900)">
 <section class="seg-hero dark" aria-labelledby="h1"><div class="wrap wrap-wide seg-hero-in">
@@ -412,20 +476,57 @@ def solucoes_body(R):
 
 # ---------------------------------------------------------------------------------------------------------------
 # CONTATO / COTACAO (P22) e OBRIGADO (P25). Campos da IA v1: nome, tel/WhatsApp, segmento, unidade, mensagem (+ solucao/tipo de filtro, que os
-# links "Cotacao para ..." ja mandam por parametro). Destino do lead (R&D Station) AINDA [?]: o prototipo nao envia nada.
+# links "Cotacao para ..." ja mandam por parametro). Destino do lead (RD Station) AINDA [?]: o prototipo nao envia nada.
 # Parametros lidos em main.js: ?segmento= ?solucao= ?filtro= ?unidade=  (valores = chaves/slugs; cada link do site ja os usa)
 # ---------------------------------------------------------------------------------------------------------------
 def opcoes(pares, vazio):
     return f'<option value="">{vazio}</option>' + "".join(f'<option value="{v}">{t}</option>' for v, t in pares)
 
 
+def unidades_c2(R):
+    """Contrato C2: unidades na pagina (slug, rotulo, UF, lat, lng; na ordem de CIDADES; SEM WhatsApp e SEM e-mail) + URL base dos municipios (C1).
+    Emitido pelo render() antes do </body>, fora do <main> e do chrome. No WP o PHP emite o mesmo JSON no wp_footer a partir de ddsb_unidades()."""
+    dados = {"municipios": f"{R}assets/data/municipios/",
+             "unidades": [{"slug": slug(u["c"]), "rotulo": u["c"], "uf": uf_da(u), "lat": u["ll"][0], "lng": u["ll"][1]} for u in UNIDADES]}
+    return f'<script type="application/json" id="ddsb-unidades">{json.dumps(dados, ensure_ascii=False, separators=(",", ":"))}</script>'
+
+
+def unidade_optgroups(vazio):
+    """Select de unidade agrupado por UF (optgroup): e o que aparece SEM JS. Com JS ele some e a escolha vira 'Prefiro outra unidade'."""
+    grupos = {}
+    for u in UNIDADES:
+        grupos.setdefault(uf_da(u), []).append(u)
+    return f'<option value="">{vazio}</option>' + "".join(
+        f'<optgroup label="{dict(UFS)[uf]}">' + "".join(f'<option value="{slug(u["c"])}">{u["c"]}</option>' for u in us) + "</optgroup>" for uf, us in grupos.items())
+
+
+def erro_p(px, campo, msg):
+    """Erro inline (spec de UX 1.4): sem role=alert (o foco ja anuncia); prefixo "Erro:" so para leitor de tela; o JS troca so o .msg."""
+    return f'<p class="fld-erro" id="{px}-{campo}-erro" data-erro="{campo}" hidden data-copy="proposta"><span class="sr-only">Erro: </span><span class="msg">{msg}</span></p>'
+
+
+def resumo_erros(px):
+    return f'<div class="erros" id="{px}-erros" tabindex="-1" hidden aria-labelledby="{px}-erros-t" data-copy="proposta"><h2 class="erros-t" id="{px}-erros-t">Confira os campos antes de enviar:</h2><ul></ul></div>'
+
+
+def campos_cotacao(px):
+    """Campos comuns aos dois formularios de cotacao (pagina Contato = px "ct", form rapido do celular = px "cot"): cidade (combobox ARIA por cima de um
+    <input> de texto que funciona sem JS), unidade (select sem JS; hidden com JS), unidade sugerida, quem atende e os erros por campo. Microcopy = PROPOSTA."""
+    return (f'<div class="cbx" id="{px}-fld-cidade" data-cidade><label class="fld" for="{px}-cidade"><span>Cidade <small class="cid-opc" data-copy="proposta">(obrigatória em SP, MG e MT)</small></span>'
+            f'<input id="{px}-cidade" name="cidade" type="text" autocomplete="address-level2" aria-describedby="{px}-cidade-dica {px}-cidade-erro"></label>'
+            f'<p class="sr-only" role="status" aria-live="polite" id="{px}-cidade-status"></p></div>'
+            f'<p class="cbx-dica" id="{px}-cidade-dica" hidden data-copy="proposta">Digite e escolha na lista.</p>'
+            + erro_p(px, "cidade", "Escolha a sua cidade na lista.")
+            + f'<div class="atende atende--neutra" id="{px}-atende" aria-live="polite" data-copy="proposta"><div class="atende-c"><p class="atende-t">Escolha o estado para ver qual unidade atende você.</p></div></div>'
+            f'<label class="fld" id="{px}-fld-unidade" data-unidade><span>Unidade <small>(opcional)</small></span><select name="unidade">{unidade_optgroups("Indiquem a mais próxima")}</select></label>'
+            f'<input type="hidden" name="unidade_sugerida" value="">')
+
+
 def contato_body(R):
     seg = opcoes([(k, n) for k, n, *_ in SEGS], "Escolha o segmento")
     sol = opcoes([(k, n) for k, n, *_ in SOLS], "Escolha a solução")
     fil = opcoes([(a, r) for a, r in FILTROS], "Ainda não sei")
-    uni = opcoes([(slug(u["c"]), u["c"]) for u in UNIDADES], "Indiquem a mais próxima")
     ufs = opcoes(UFS, "Escolha o estado")
-    mapa_uf = json.dumps({k: [[sl, UF_ROTULO[sl]] for sl in v] for k, v in UF_UNIDADES.items()}, ensure_ascii=False)
     matriz = next(u for u in UNIDADES if u.get("matriz"))
     return f"""<section class="seg-hero dark neutral" aria-labelledby="h1"><div class="wrap wrap-wide fil-hero">
   <nav class="crumb" aria-label="Breadcrumb"><a href="{R}index.html">Início</a><span aria-hidden="true">/</span><span aria-current="page">Contato</span></nav>
@@ -434,25 +535,26 @@ def contato_body(R):
 </div></section>
 <section class="blk ct-page" aria-label="Formulário de cotação"><div class="wrap wrap-wide ct-grid">
   <form class="ct-form" id="cotacao" action="{R}obrigado/" method="get">
+    {resumo_erros("ct")}
     <fieldset><legend class="lbl">Seus dados</legend>
-      <label class="fld"><span>Nome</span><input name="nome" autocomplete="name"></label>
-      <label class="fld"><span>WhatsApp ou telefone</span><input name="tel" type="tel" inputmode="tel" autocomplete="tel"></label>
-      <label class="fld"><span>E-mail <small>(opcional)</small></span><input name="email" type="email" autocomplete="email"></label>
+      <label class="fld"><span>Nome <abbr class="req" title="obrigatório">*</abbr></span><input id="ct-nome" name="nome" autocomplete="name" required aria-describedby="ct-nome-erro"></label>
+      {erro_p("ct", "nome", "Informe seu nome.")}
+      <label class="fld"><span>WhatsApp ou telefone</span><input id="ct-tel" name="tel" type="tel" inputmode="tel" autocomplete="tel" aria-describedby="ct-contato-erro"></label>
+      <label class="fld"><span>E-mail</span><input id="ct-email" name="email" type="email" autocomplete="email" aria-describedby="ct-contato-erro"></label>
+      {erro_p("ct", "contato", "Informe um WhatsApp/telefone ou um e-mail.")}
     </fieldset>
     <fieldset><legend class="lbl">O que você procura</legend>
       <label class="fld"><span>Segmento</span><select name="segmento">{seg}</select></label>
       <label class="fld"><span>Solução</span><select name="solucao">{sol}</select></label>
       <label class="fld"><span>Tipo de filtro <small>(se já souber)</small></span><select name="filtro">{fil}</select></label>
-      <label class="fld"><span>Estado <abbr class="req" title="obrigatório">*</abbr></span><select name="uf" required aria-describedby="uf-erro uf-atende" data-uf>{ufs}</select></label>
-      <label class="fld"><span>Cidade <small>(opcional)</small></span><input name="cidade" autocomplete="address-level2"></label>
-      <p class="fld-erro" id="uf-erro" role="alert" hidden>Escolha o seu estado para direcionarmos ao atendimento certo.</p>
-      <div class="atende" id="uf-atende" aria-live="polite" data-copy="proposta"><p class="atende-t">Escolha o estado para ver qual unidade atende você.</p></div>
-      <label class="fld" id="fld-unidade" hidden><span>Unidade</span><select name="unidade">{uni}</select></label>
+      <label class="fld"><span>Estado <abbr class="req" title="obrigatório">*</abbr></span><select id="ct-uf" name="uf" required aria-describedby="ct-uf-erro ct-atende" data-uf>{ufs}</select></label>
+      {erro_p("ct", "uf", "Escolha o seu estado para direcionarmos ao atendimento certo.")}
+      {campos_cotacao("ct")}
       <label class="fld ct-msg"><span>Mensagem <small>(opcional)</small></span><textarea name="mensagem" rows="4" autocomplete="off"></textarea></label>
     </fieldset>
-    <label class="ct-ok"><input type="checkbox" name="lgpd" value="1"><span data-copy="proposta">Concordo com o uso dos meus dados para o retorno desta solicitação, conforme a <a href="{R}stub.html?u=/politica-de-privacidade/">Política de Privacidade</a>.</span></label>
-    <div class="ct-send"><button class="btn" type="submit"><span>Pedir cotação</span></button><span class="nota">Protótipo: só o estado é obrigatório e nada é enviado. No site final, o envio abre o WhatsApp da unidade <span class="confirmar">número a coletar</span></span></div>
-    <script type="application/json" id="mapa-uf">{mapa_uf}</script>
+    <label class="ct-ok"><input id="ct-lgpd" type="checkbox" name="lgpd" value="1" required aria-describedby="ct-lgpd-erro"><span data-copy="proposta">Concordo com o uso dos meus dados para o retorno desta solicitação, conforme a <a href="{R}stub.html?u=/politica-de-privacidade/">Política de Privacidade</a>.</span></label>
+    {erro_p("ct", "lgpd", "Marque o aceite para podermos responder ao seu pedido.")}
+    <div class="ct-send"><button class="btn" type="submit"><span>Pedir cotação</span></button><span class="nota">Protótipo: o envio é simulado e nenhum dado pessoal sai do navegador. No site final o pedido é gravado e a página seguinte oferece o WhatsApp da unidade <span class="confirmar">número a coletar</span></span></div>
   </form>
   <aside class="ct-side" aria-label="Outras formas de contato">
     <p class="lbl">Prefere falar direto?</p>
@@ -466,12 +568,26 @@ def contato_body(R):
 
 
 def obrigado_body(R):
-    rotulos = {"segmento": {k: n for k, n, *_ in SEGS}, "solucao": {k: n for k, n, *_ in SOLS}, "filtro": dict(FILTROS), "unidade": {slug(u["c"]): u["c"] for u in UNIDADES}, "uf": dict(UFS)}
+    un = {slug(u["c"]): u["c"] for u in UNIDADES}
+    rotulos = {"segmento": {k: n for k, n, *_ in SEGS}, "solucao": {k: n for k, n, *_ in SOLS}, "filtro": dict(FILTROS), "unidade": un, "u": un, "uf": dict(UFS), "tel": {slug(u["c"]): u["tel"][0] for u in UNIDADES if u["tel"]}}
     return f"""<section class="seg-hero dark neutral" aria-labelledby="h1"><div class="wrap wrap-wide fil-hero">
   <h1 id="h1" class="display"><span class="lt">Pedido</span> <span class="bk kw">recebido</span></h1>
   <p class="lead" data-copy="proposta">Obrigado. A equipe da unidade mais próxima entra em contato pelo WhatsApp ou telefone que você informou.</p>
   <dl class="ob-recap" id="recap" hidden></dl>
-  <p class="nota">Protótipo: nenhum dado foi enviado. Destino do lead (R&amp;D Station) <span class="confirmar">a definir</span></p>
+  <section class="ob-uni" id="ob-unidade" aria-labelledby="ob-uni-t" hidden data-copy="proposta">
+    <p class="ob-uni-k">Seu pedido nº <strong id="ob-p"></strong> já chegou à unidade</p>
+    <h2 class="ob-uni-nome" id="ob-uni-t"></h2>
+    <div class="ob-uni-acoes"><p class="ob-wa" id="ob-wa" hidden><a class="btn wa" href="{R}stub.html?u=/whatsapp/">{ic("whatsapp-logo")}<span>Abrir o WhatsApp da unidade</span><span class="sr-only"> (abre o WhatsApp em outra janela)</span></a></p><a class="btn sec" id="ob-tel" href="#" hidden><span>Ligar</span></a></div>
+    <p class="ob-uni-nota">A conversa continua no WhatsApp, um serviço de terceiro. Se preferir, a unidade entra em contato pelo telefone ou e-mail que você informou.</p>
+    <p class="ob-uni-nota">Guarde o número do pedido: <strong class="ob-p2"></strong>.</p>
+  </section>
+  <section class="ob-uni" id="ob-sem" aria-labelledby="ob-sem-t" hidden data-copy="proposta">
+    <p class="ob-uni-k">Seu pedido nº <strong class="ob-p2"></strong> chegou à nossa equipe</p>
+    <h2 class="ob-uni-nome" id="ob-sem-t">Unidade a definir</h2>
+    <p class="ob-uni-nota">Nossa equipe indica a unidade e entra em contato pelo telefone ou e-mail que você informou.</p>
+    <div class="ob-uni-acoes"><a class="btn sec" href="{R}unidades/"><span>Ver as unidades</span></a></div>
+  </section>
+  <p class="nota">Protótipo: nenhum dado foi enviado; o protocolo é de exemplo. No site final o link do WhatsApp é montado no servidor (protocolo, sem dado pessoal) <span class="confirmar">número a coletar</span>. Destino do lead (RD Station) <span class="confirmar">a definir</span></p>
   <div class="hero-cta"><a class="btn" href="{R}index.html"><span>Voltar à Home</span></a><a class="link" href="{R}filtros/">Ver os filtros {ic("arrow-right")}</a><a class="link" href="{R}unidades/">Ver as unidades {ic("arrow-right")}</a></div>
   <script type="application/json" id="rotulos">{json.dumps(rotulos, ensure_ascii=False)}</script>
 </div></section>"""
@@ -491,11 +607,23 @@ for _p in NOVAS:
 MARCAS_FOLDER = ["Arla 32", "Baldwin", "Des-Case", "Duppai", "DML", "Donaldson", "Filtrec", "Fleetguard", "Hengst", "Hifi Filter", "HiTech", "Mahle",
                  "Mann Filter", "Menzoil", "Paraflu", "Parker", "Petrol", "Turbo Filtros", "UFI Filters"]  # 19 logos do folder A3; "Duppai" a confirmar (grafia)
 MARCAS_LUBRIFICANTES = ["Petrol", "Repsol", "Valvoline", "YPF", "Idemitsu"]  # texto do site atual (/lubrificante/)
-# UF -> unidades que atendem. Fonte: WhatsApp do Ismael, 07/11/2026 12:48 (cada estado tem uma unidade; SP, MG e MT tem duas). So os estados que ele citou ou
-# onde ha unidade; os demais ficam sem regra ate o Ismael definir.
-UF_UNIDADES = {"AM": ["manaus-am"], "PA": ["ananindeua-pa"], "MT": ["sinop-mt", "cuiaba-mt"], "GO": ["goiania-go"], "MG": ["uberlandia-mg", "contagem-mg"],
-               "SP": ["sao-paulo-sp", "aracatuba-sp"], "PR": ["curitiba-pr"], "SC": ["itajai-sc"], "RS": ["porto-alegre-rs"]}
-UF_ROTULO = {sl: next(u["c"] for u in UNIDADES if slug(u["c"]) == sl) for v in UF_UNIDADES.values() for sl in v}
+# slug -> nome das marcas (cadastro unico, ADR-V09). "Panther" vem da resposta 10 de POA e nao esta no folder.
+MARCA_POR_SLUG = {slug(n): n for n in MARCAS_FOLDER + MARCAS_LUBRIFICANTES + ["Panther"]}
+
+
+def marcas_unidade(R, u):
+    """Marcas da unidade: markup igual ao bloco uni-marcas do tema (titulo padrao do bloco: "Marcas desta" / "unidade").
+    Lista vazia = a secao nao aparece (G9 / ADR-V09 item 5): mostrar todas afirmaria que a unidade vende o que talvez nao venda."""
+    nomes = [MARCA_POR_SLUG[s] for s in u.get("marcas", []) if s in MARCA_POR_SLUG]
+    lub = set(MARCAS_LUBRIFICANTES) | {"Panther"}
+    grupos = [(g, i, [n for n in nomes if (n in lub) == (i == "l")]) for g, i in (("Filtros", "f"), ("Lubrificantes", "l"))]
+    grupos = [x for x in grupos if x[2]]  # grupo vazio some; os dois vazios = secao inteira some
+    if not grupos:
+        return ""
+    corpo = "".join(f'<h3 class="uni-marcas-g" id="um-{i}" data-copy="proposta">{g}</h3><ul class="marcas-uni" aria-labelledby="um-{i}">{marcas_li(R, ns)}</ul>' for g, i, ns in grupos)
+    return ('<section class="blk uni-marcas" aria-labelledby="h-mar"><div class="wrap wrap-wide"><h2 id="h-mar" class="display" data-copy="proposta"><span class="lt">Marcas nesta</span> <span class="bk">unidade</span></h2>'
+            f'{corpo}<p class="more-row"><a class="link" href="{R}marcas/">Ver todas as marcas {ic("arrow-right")}</a></p></div></section>')
+# UF -> unidades: deixou de ser mapa fixo (era UF_UNIDADES). Sai do cadastro (UNIDADES) pelo contrato C2, ver unidades_c2().
 
 
 def crumb(R, *itens):
@@ -587,7 +715,7 @@ def qualidade_body(R):
 
 # --- P14 Lubrificantes (copy do cliente) --------------------------------------------------------------------------
 def lubrificantes_body(R):
-    marcas = "".join(f"<li>{m}</li>" for m in MARCAS_LUBRIFICANTES)
+    marcas = marcas_li(R, MARCAS_LUBRIFICANTES)
     aplic = ["veículos leves", "motocicletas", "caminhões", "veículos pesados", "agrícola", "marítima", "indústria"]
     tags = "".join(f"<li>{a}</li>" for a in aplic)
     return (hero_neutro(R, [("Soluções", f"{R}solucoes/"), ("Lubrificantes", None)], "Linha de", "lubrificantes", "Linha completa de lubrificantes das marcas que distribuímos.",
@@ -612,13 +740,13 @@ SOL_H1 = {"aditivos": ("Linha de", "aditivos"), "ultrafiltracao-de-diesel": ("Ul
 
 # --- P18 Marcas ------------------------------------------------------------------------------------------------------
 def marcas_body(R):
-    lista = "".join(f"<li>{m}</li>" for m in MARCAS_FOLDER)
+    lista = marcas_li(R, MARCAS_FOLDER)
     return (hero_neutro(R, [("Marcas", None)], "Marcas que", "distribuímos", "Fabricantes de filtros, lubrificantes e aditivos que a Polifiltro leva às unidades.")
             + f'''<section class="blk" aria-labelledby="h-mar"><div class="wrap wrap-wide"><h2 id="h-mar" class="display"><span class="lt">Dezenove</span> <span class="bk">marcas</span></h2>
   <ul class="marcas-lista">{lista}</ul>
   <p class="nota">Lista dos logos do folder impresso. Logos oficiais dependem de autorização do cliente <span class="confirmar">confirmar</span> · "Duppai": grafia <span class="confirmar">confirmar</span></p></div></section>
 <section class="blk alt" aria-labelledby="h-lub"><div class="wrap wrap-wide"><h2 id="h-lub" class="display"><span class="lt">Linha de</span> <span class="bk">lubrificantes</span></h2>
-  <ul class="marca-pills">{"".join(f"<li>{m}</li>" for m in MARCAS_LUBRIFICANTES)}</ul><p class="more-row"><a class="link" href="{R}lubrificantes/">Ver lubrificantes {ic("arrow-right")}</a></p></div></section>'''
+  <ul class="marca-pills">{marcas_li(R, MARCAS_LUBRIFICANTES)}</ul><p class="more-row"><a class="link" href="{R}lubrificantes/">Ver lubrificantes {ic("arrow-right")}</a></p></div></section>'''
             + cta_final(R, "Cotação por", "marca"))
 
 
@@ -795,8 +923,22 @@ def copa_truck_body(R):
 
 
 # --- Pagina de unidade: view completa com lorem e fotos --------------------------------------------------------------------------
+def unidade_texto(sl):
+    """Texto da unidade, se existir src/unidades-texto/<slug>.html (respostas LITERAIS do cliente, um bloco por campo: desde, sobre, atende, canais).
+    Sem arquivo = {} e a pagina segue com o texto de exemplo. NUNCA escrevemos esse texto: e copy do cliente (data-copy="cliente")."""
+    arq = ROOT / "src" / "unidades-texto" / f"{sl}.html"
+    if not arq.exists():
+        return {}
+    txt = re.sub(r"<!--.*?-->", "", arq.read_text(), flags=re.S)
+    campos = {}
+    for m in re.finditer(r'<(p|div) data-campo="([a-z]+)"(?: data-rotulo="([^"]*)")?>(.*?)</\1>\s*(?=<(?:p|div) data-campo=|\Z)', txt.strip(), flags=re.S):
+        campos[m.group(2)] = (m.group(3), m.group(4).strip())
+    return campos
+
+
 def unidade_body(R, u):
     sl = slug(u["c"])
+    tx = unidade_texto(sl)
     cidade, uf = u["c"].split("/")
     badge = '<span class="selo">Matriz</span>' if u.get("matriz") else ""
     if u["end"]:
@@ -811,8 +953,12 @@ def unidade_body(R, u):
         acoes = f'<a class="btn" href="{R}stub.html?u=/contato/&amp;unidade={sl}"><span>Falar com a Polifiltro</span></a>'
     dividida = uf in ("SP", "MG", "MT")
     outra = next((o for o in UNIDADES if uf_da(o) == uf and o is not u), None)
-    atende = (f'<p>Atende {uf}. O estado tem duas unidades ({u["c"].split("/")[0]} e {outra["c"].split("/")[0]}); a região de atendimento de cada uma <span class="confirmar">a definir</span></p>' if dividida
+    atende_ex = (f'<p>Atende {uf}. O estado tem duas unidades ({u["c"].split("/")[0]} e {outra["c"].split("/")[0]}); a região de atendimento de cada uma <span class="confirmar">a definir</span></p>' if dividida
               else f'<p>Atende {uf}. Regiões e cidades atendidas <span class="confirmar">a confirmar</span></p>')
+    atende = tx["atende"][1] if "atende" in tx else atende_ex
+    sobre = (tx["sobre"][1] if "sobre" in tx else f'{lorem_paras(2)}{exemplo_nota(f"História de {cidade} e tempo na região: texto de exemplo (lorem ipsum)")}')
+    desde = (f'<p class="un-desde" data-copy="cliente"><span data-copy="proposta">{tx["desde"][0]}</span> <strong>{tx["desde"][1]}</strong></p>' if "desde" in tx else "")
+    canais = (f'<div class="un-canais" data-copy="cliente"><p class="lbl" data-copy="proposta">{tx["canais"][0]}</p>{tx["canais"][1]}</div>' if "canais" in tx else "")
     outras = "".join(f'<li><a href="{R}unidades/{slug(o["c"])}/"><span>{o["c"]}</span>{ic("arrow-up-right")}</a></li>' for o in UNIDADES if o is not u)
     hexa = UNIT_COR.get(sl)
     estilo = f' style="--seg:{hexa}"' if hexa else ""
@@ -821,14 +967,15 @@ def unidade_body(R, u):
     return f'''<section class="seg-hero dark neutral" aria-labelledby="h1"{estilo}><div class="wrap wrap-wide un-det">
   <div class="un-det-txt">{crumb(R, ("Unidades", f"{R}unidades/"), (cidade, None))}
     <h1 id="h1" class="display"><span class="lt">Polifiltro</span> <span class="bk kw">{cidade}</span> <span class="uf-g">{uf}</span></h1>{badge}
-    {dados}<div class="un-det-acoes">{acoes}</div>
+    {desde}{dados}<div class="un-det-acoes">{acoes}</div>{canais}
     <p class="nota">WhatsApp da unidade: <span class="confirmar">a coletar</span></p>{cor_nota}</div>
   <div class="un-det-foto">{fachada(R, u)}</div>
 </div></section>
 <section class="blk" aria-labelledby="h-txt"><div class="wrap wrap-wide split" data-copy="cliente">
-  <div class="split-txt"><h2 id="h-txt" class="display"><span class="lt">Sobre a</span> <span class="bk">unidade</span></h2>{lorem_paras(2)}{exemplo_nota(f"História de {cidade} e tempo na região: texto de exemplo (lorem ipsum)")}</div>
+  <div class="split-txt"><h2 id="h-txt" class="display"><span class="lt">Sobre a</span> <span class="bk">unidade</span></h2>{sobre}</div>
   {foto(R, "armazem", "Foto de exemplo do estoque")}
 </div></section>
+{marcas_unidade(R, u)}
 <section class="blk alt" aria-labelledby="h-gal"><div class="wrap wrap-wide"><h2 id="h-gal" class="display"><span class="lt">A unidade em</span> <span class="bk">imagens</span></h2>
   <div class="galeria">{foto(R, "caminhoes-patio", "Foto de exemplo: pátio de caminhões", cls="g-a")}{foto(R, "equipe", "Foto de exemplo: equipe", cls="g-b")}{foto(R, "ferramentas", "Foto de exemplo: oficina", cls="g-c")}</div>
   {exemplo_nota("Fotos de exemplo (Unsplash)")}</div></section>
@@ -925,6 +1072,9 @@ def render(p):
     if "{{PINS}}" in body:
         body = body.replace("{{PINS}}", (ROOT / "src" / "parts" / "pins.html").read_text())
     body = body.replace("{{TEXTO_LIVRE}}", texto_livre(R, "agricola"))
+    body = re.sub(r"\{\{ONDE:([a-z]+)\}\}", lambda m: onde_se_aplica(m.group(1)), body)
+    body = body.replace("{{SEG_CHIPS}}", "".join(seg_chip(k, n) for k, n, *_ in SEGS))
+    body = re.sub(r"\{\{MARCAS:([^}]+)\}\}", lambda m: marcas_li("{{R}}", m.group(1).split("|")), body)
     body = body.replace("{{CIDADES}}", "".join(f"<option>{c}</option>" for c in CIDADES))
     body = body.replace("{{UNILIST}}", "".join(f'<li style="--i:{i}"><a href="{{{{R}}}}unidades/#{slug(c)}" data-i="{i}"><span>{c}</span>{ic("arrow-up-right")}</a></li>' for i, c in enumerate(CIDADES)))
     body = body.replace("{{R}}", R)
@@ -938,6 +1088,7 @@ def render(p):
 <main id="conteudo">{body}</main>
 <!--chrome:footer-->{f}<!--/chrome:footer-->
 <!--chrome:sheets-->{s}<!--/chrome:sheets-->
+{unidades_c2(R)}
 <script src="{R}assets/js/main.js?v={VER}" defer></script></body></html>'''
     for real in PAGINAS_REAIS.values():  # link para pagina que ja existe deixa de apontar pro stub (com ou sem parametros)
         html = html.replace(f'{R}stub.html?u=/{real}"', f'{R}{real}"')

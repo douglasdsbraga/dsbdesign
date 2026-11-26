@@ -154,5 +154,48 @@
     "anchor": "ar"
    }
   ]
+ },
+ "construcao": {
+  "id": "escavadeira",
+  "alt": "uma escavadeira hidráulica em corte, com filtros no compartimento do motor e na cabine",
+  "hs": [
+   {
+    "x": 77.8,
+    "y": 49.5,
+    "label": "Filtro de ar",
+    "anchor": "ar"
+   },
+   {
+    "x": 79.9,
+    "y": 62.4,
+    "label": "Filtro de óleo",
+    "anchor": "oleo"
+   },
+   {
+    "x": 65.4,
+    "y": 62.4,
+    "label": "Filtros separadores",
+    "anchor": "separadores"
+   },
+   {
+    "x": 72.4,
+    "y": 62.4,
+    "label": "Filtro de combustível",
+    "anchor": "combustivel"
+   },
+   {
+    "x": 57.9,
+    "y": 52.9,
+    "label": "Filtro hidráulico",
+    "anchor": "hidraulico"
+   },
+   {
+    "x": 47.4,
+    "y": 29.5,
+    "label": "Filtro de cabine",
+    "anchor": "cabine"
+   }
+  ],
+  "legenda": true
  }
 }
